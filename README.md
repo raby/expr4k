@@ -1,15 +1,18 @@
 # expr4k
 
+[![CI](https://github.com/raby/expr4k/actions/workflows/ci.yml/badge.svg)](https://github.com/raby/expr4k/actions/workflows/ci.yml) [![Maven Central](https://img.shields.io/maven-central/v/com.digitalbluebird/expr4k)](https://central.sonatype.com/artifact/com.digitalbluebird/expr4k)
+
 A small, safe, **typed expression language** for the JVM and the browser, written in Kotlin
 Multiplatform.
 
 Evaluate expressions like `age >= 18 && country in ["UK", "IE"]` against a context — with **no code
 injection**, type errors caught *before* evaluation, and clear messages that point at the source.
 
-> **Status: working, pre-release.** The full pipeline is in with a public `Expr` API — lexer,
-> parser, static type checker and tree-walking evaluator, all tested, with a REPL/CLI. The same code
-> compiles to JVM and JS (Kotlin Multiplatform), and a browser playground runs the library compiled to
-> JS. Not yet published to Maven Central.
+> **Status: 0.1.0 on Maven Central; `main` is 0.2.0-SNAPSHOT.** The full pipeline is in with a
+> public `Expr` API — lexer, parser, static type checker and tree-walking evaluator, all tested, with a
+> REPL/CLI. The same code compiles to JVM and JS (Kotlin Multiplatform), and a browser playground runs
+> the library compiled to JS at [digitalbluebird.com/work/expr4k](https://digitalbluebird.com/work/expr4k).
+> See [CHANGELOG.md](CHANGELOG.md).
 
 ## Why
 
