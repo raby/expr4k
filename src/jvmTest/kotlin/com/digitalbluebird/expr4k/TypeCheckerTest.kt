@@ -1,6 +1,7 @@
 package com.digitalbluebird.expr4k
 
 import assertk.assertThat
+import assertk.assertions.contains
 import assertk.assertions.isEqualTo
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -113,5 +114,55 @@ class TypeCheckerTest {
         // "age && true": 'age' is a number used where a boolean is required, at column 1
         val e = assertFailsWith<TypeException> { check("age && true", mapOf("age" to Type.NUMBER)) }
         assertThat(e.pos.col).isEqualTo(1)
+    }
+
+    @Test
+    fun `infers the result type of each built-in`() {
+        assertThat(check("min(1, 2)")).isEqualTo(Type.NUMBER)
+        assertThat(check("max(1, 2, 3)")).isEqualTo(Type.NUMBER)
+        assertThat(check("abs(-1)")).isEqualTo(Type.NUMBER)
+        assertThat(check("round(1.5)")).isEqualTo(Type.NUMBER)
+        assertThat(check("len('abc')")).isEqualTo(Type.NUMBER)
+        assertThat(check("len([1, 2])")).isEqualTo(Type.NUMBER)
+        assertThat(check("lower('A')")).isEqualTo(Type.STRING)
+        assertThat(check("upper('a')")).isEqualTo(Type.STRING)
+    }
+
+    @Test
+    fun `a call's result type takes part in checking the expression around it`() {
+        assertThat(check("len(name) > 3")).isEqualTo(Type.BOOLEAN)
+        assertFailsWith<TypeException> { check("upper('a') - 1") }
+        assertFailsWith<TypeException> { check("!abs(1)") }
+    }
+
+    @Test
+    fun `rejects an unknown function and lists the built-ins`() {
+        val e = assertFailsWith<TypeException> { check("sqrt(4)") }
+        assertThat(e.message!!).contains("Unknown function 'sqrt'")
+        assertThat(e.message!!).contains("abs, len, lower, max, min, round, upper")
+    }
+
+    @Test
+    fun `rejects the wrong number of arguments`() {
+        val e = assertFailsWith<TypeException> { check("min(1)") }
+        assertThat(e.message!!).contains("'min' expects two or more numbers but got 1 argument")
+        assertFailsWith<TypeException> { check("abs()") }
+        assertFailsWith<TypeException> { check("lower('a', 'b')") }
+    }
+
+    @Test
+    fun `rejects an argument of the wrong type, pointing at that argument`() {
+        val e = assertFailsWith<TypeException> { check("max(1, 'two')") }
+        assertThat(e.message!!).contains("argument 2 of 'max' must be a number but got string")
+        assertThat(e.pos.col).isEqualTo(8)
+        assertFailsWith<TypeException> { check("len(42)") }
+        assertFailsWith<TypeException> { check("upper(true)") }
+    }
+
+    @Test
+    fun `arguments of unknown type are deferred to runtime`() {
+        assertThat(check("len(x)")).isEqualTo(Type.NUMBER)
+        assertThat(check("min(x, y.z)")).isEqualTo(Type.NUMBER)
+        assertFailsWith<TypeException> { check("len(n)", mapOf("n" to Type.NUMBER)) }
     }
 }

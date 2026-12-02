@@ -60,4 +60,18 @@ class ExprTest {
     fun `evalNumber on a non-number result is an error`() {
         assertFailsWith<EvalException> { Expr.compile("'x'").evalNumber() }
     }
+
+    @Test
+    fun `built-in functions work end to end`() {
+        val expr = Expr.compile("len(trim) >= 3 && lower(country) == 'uk'", mapOf("trim" to Type.STRING))
+        assertThat(expr.type).isEqualTo(Type.BOOLEAN)
+        assertThat(expr.evalBoolean(mapOf("trim" to "abcd", "country" to "UK"))).isEqualTo(true)
+        assertThat(Expr.compile("round(price * 1.2)").evalNumber(mapOf("price" to 9.99))).isEqualTo(12.0)
+    }
+
+    @Test
+    fun `compile rejects a misused built-in before evaluation`() {
+        assertFailsWith<TypeException> { Expr.compile("len(n)", mapOf("n" to Type.NUMBER)) }
+        assertFailsWith<TypeException> { Expr.compile("median(1, 2)") }
+    }
 }

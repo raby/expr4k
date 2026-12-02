@@ -3,6 +3,7 @@ package com.digitalbluebird.expr4k.cli
 import com.digitalbluebird.expr4k.Expr
 import com.digitalbluebird.expr4k.Expr4kException
 import com.digitalbluebird.expr4k.Type
+import com.digitalbluebird.expr4k.describe
 import kotlin.system.exitProcess
 
 /**
@@ -25,7 +26,7 @@ internal class Session {
         }
     }
 
-    private fun evaluate(source: String): String = tryExpr {
+    private fun evaluate(source: String): String = tryExpr(source) {
         val expr = Expr.compile(source, schema())
         "${render(expr.eval(context))} : ${expr.type.name.lowercase()}"
     }
@@ -39,7 +40,7 @@ internal class Session {
             ":type" -> {
                 val source = line.removePrefix(":type").trim()
                 if (source.isEmpty()) "usage: :type <expression>"
-                else tryExpr { Expr.compile(source, schema()).type.name.lowercase() }
+                else tryExpr(source) { Expr.compile(source, schema()).type.name.lowercase() }
             }
             ":vars" ->
                 if (context.isEmpty()) "(no variables bound)"
@@ -51,7 +52,7 @@ internal class Session {
         }
     }
 
-    private fun letBinding(name: String, source: String): String = tryExpr {
+    private fun letBinding(name: String, source: String): String = tryExpr(source) {
         val value = Expr.compile(source, schema()).eval(context)
         context[name] = value
         "$name = ${render(value)} : ${valueType(value).name.lowercase()}"
@@ -63,6 +64,7 @@ internal class Session {
     private companion object {
         val HELP = """
             Enter an expression to evaluate it, e.g.  age >= 18 && country in ['UK', 'IE']
+            Built-in functions: abs, len, lower, max, min, round, upper  e.g.  max(a, b)
             Commands:
               :let <name> <expr>   bind a variable to the value of an expression
               :type <expr>         show the inferred type without evaluating
@@ -71,11 +73,11 @@ internal class Session {
               :quit                leave the REPL
         """.trimIndent()
 
-        /** Run [body], turning any expr4k error into a one-line message. */
-        inline fun tryExpr(body: () -> String): String = try {
+        /** Run [body], turning any expr4k error into a message that shows where in [source] it is. */
+        inline fun tryExpr(source: String, body: () -> String): String = try {
             body()
         } catch (e: Expr4kException) {
-            "error: ${e.message}"
+            e.describe(source)
         }
     }
 }
@@ -113,7 +115,7 @@ private fun runOnce(source: String) {
     try {
         println(render(Expr.compile(source).eval()))
     } catch (e: Expr4kException) {
-        System.err.println("error: ${e.message}")
+        System.err.println(e.describe(source))
         exitProcess(1)
     }
 }

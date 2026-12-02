@@ -20,7 +20,7 @@ public class ParseException(message: String, pos: Pos) : Expr4kException(message
  * multiplicative * / %               (left)
  * unary          ! -                 (prefix)
  * postfix        .member             (left)
- * primary        literals, names, ( ), [ ]
+ * primary        literals, names, calls name(args), ( ), [ ]
  * ```
  */
 public class Parser(private val tokens: List<Token>, private val maxDepth: Int = MAX_DEPTH) {
@@ -104,6 +104,11 @@ public class Parser(private val tokens: List<Token>, private val maxDepth: Int =
             val name = consume(TokenType.IDENT, "Expected a property name after '.'")
             node = Member(node, name.lexeme, node.pos)
         }
+        // A name followed by '(' is a call, handled in primary; '(' after anything else (a member, a
+        // group, a list) would be calling a value, which the language does not have.
+        if (check(TokenType.LPAREN)) {
+            throw error(peek(), "Only a built-in function can be called, by name, as in max(a, b)")
+        }
         return node
     }
 
@@ -115,7 +120,10 @@ public class Parser(private val tokens: List<Token>, private val maxDepth: Int =
             TokenType.TRUE -> { advance(); BoolLit(true, token.pos) }
             TokenType.FALSE -> { advance(); BoolLit(false, token.pos) }
             TokenType.NULL -> { advance(); NullLit(token.pos) }
-            TokenType.IDENT -> { advance(); Identifier(token.lexeme, token.pos) }
+            TokenType.IDENT -> {
+                advance()
+                if (match(TokenType.LPAREN)) call(token) else Identifier(token.lexeme, token.pos)
+            }
             TokenType.LPAREN -> {
                 advance()
                 val inner = expression()
@@ -125,6 +133,18 @@ public class Parser(private val tokens: List<Token>, private val maxDepth: Int =
             TokenType.LBRACKET -> { advance(); listLiteral(token.pos) }
             else -> throw error(token, "Unexpected ${describe(token)}")
         }
+    }
+
+    /** Parse the arguments of a call to [name] after its opening `(` has been consumed. */
+    private fun call(name: Token): Node {
+        val args = mutableListOf<Node>()
+        if (!check(TokenType.RPAREN)) {
+            do {
+                args.add(expression())
+            } while (match(TokenType.COMMA))
+        }
+        consume(TokenType.RPAREN, "Expected ')' to close the call to '${name.lexeme}'")
+        return Call(name.lexeme, args, name.pos)
     }
 
     /** Parse the elements of a list literal after the opening `[` has been consumed. */

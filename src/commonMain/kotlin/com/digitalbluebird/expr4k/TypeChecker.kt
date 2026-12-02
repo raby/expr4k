@@ -36,6 +36,19 @@ public class TypeChecker(private val schema: Map<String, Type> = emptyMap()) {
         is Unary -> checkUnary(node)
         is Binary -> checkBinary(node)
         is Ternary -> checkTernary(node)
+        is Call -> checkCall(node)
+    }
+
+    private fun checkCall(node: Call): Type {
+        val fn = Builtins[node.name] ?: throw TypeException(Builtins.unknown(node.name), node.pos)
+        if (node.args.size !in fn.arity) throw TypeException(fn.arityError(node.args.size), node.pos)
+        node.args.forEachIndexed { i, arg ->
+            val type = check(arg)
+            if (type != Type.ANY && type !in fn.accepts) {
+                throw TypeException(fn.argumentError(i, label(type)), arg.pos)
+            }
+        }
+        return fn.returns
     }
 
     private fun checkMember(node: Member): Type {

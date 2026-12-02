@@ -31,6 +31,13 @@ public data class Identifier(val name: String, override val pos: Pos) : Node
 /** Member access, e.g. `user.age` — [name] read from the value of [target]. */
 public data class Member(val target: Node, val name: String, override val pos: Pos) : Node
 
+/**
+ * A call to a built-in function, e.g. `min(a, b)` or `lower(name)`. Only a bare [name] can be called;
+ * it is resolved against the fixed set of built-ins (see [Builtins]) by the type checker and the
+ * evaluator. There are no user-defined functions, so a call can never run arbitrary code.
+ */
+public data class Call(val name: String, val args: List<Node>, override val pos: Pos) : Node
+
 /** A prefix unary operation, e.g. `!flag` or `-x`. */
 public data class Unary(val op: UnaryOp, val operand: Node, override val pos: Pos) : Node
 

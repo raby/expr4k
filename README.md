@@ -8,9 +8,9 @@ Multiplatform.
 Evaluate expressions like `age >= 18 && country in ["UK", "IE"]` against a context — with **no code
 injection**, type errors caught *before* evaluation, and clear messages that point at the source.
 
-> **Status: 0.1.0 on Maven Central; `main` is 0.2.0-SNAPSHOT.** The full pipeline is in with a
-> public `Expr` API — lexer, parser, static type checker and tree-walking evaluator, all tested, with a
-> REPL/CLI. The same code compiles to JVM and JS (Kotlin Multiplatform), and a browser playground runs
+> **Status: 0.2.0 on Maven Central.** The full pipeline is in with a public `Expr` API — lexer,
+> parser, static type checker and tree-walking evaluator, all tested, with a REPL/CLI. 0.2.0 adds
+> type-checked built-in functions, errors rendered with a caret, and a source printer. The same code compiles to JVM and JS (Kotlin Multiplatform), and a browser playground runs
 > the library compiled to JS at [digitalbluebird.com/work/expr4k](https://digitalbluebird.com/work/expr4k).
 > See [CHANGELOG.md](CHANGELOG.md).
 
@@ -37,8 +37,45 @@ Expr.compile("age && true", mapOf("age" to Type.NUMBER))
 ```
 
 Every failure — lexing, parsing, type checking or evaluation — is an `Expr4kException` carrying the
-source position it refers to. A compiled `Expr` is immutable and safe to cache and share across
+source position it refers to, and `describe(source)` renders it with the line and a caret:
+
+```kotlin
+try {
+    Expr.compile("max(1, 'two')")
+} catch (e: Expr4kException) {
+    println(e.describe("max(1, 'two')"))
+}
+// error: argument 2 of 'max' must be a number but got string at 1:8
+//   |
+// 1 | max(1, 'two')
+//   |        ^
+```
+ A compiled `Expr` is immutable and safe to cache and share across
 threads.
+
+## Built-in functions
+
+A call names one of a fixed set of built-ins; there are no user-defined functions, so an expression
+still cannot run arbitrary code. Arguments are type-checked like operators: at compile time when the
+types are known, and at evaluation otherwise.
+
+| Function | Takes | Returns |
+| --- | --- | --- |
+| `min(a, b, …)`, `max(a, b, …)` | two or more numbers | number |
+| `abs(n)` | a number | number |
+| `round(n)` | a number; halves round away from zero (`round(2.5)` is 3, `round(-2.5)` is -3) | number |
+| `len(x)` | a string (its length in UTF-16 code units, as Kotlin counts it) or a list | number |
+| `lower(s)`, `upper(s)` | a string | string |
+
+```kotlin
+Expr.compile("len(name) >= 3 && lower(country) in ['uk', 'ie']")
+```
+
+## Printing an expression
+
+`Node.toSource()` prints a syntax tree back as source, with only the parentheses precedence needs, so
+`(a - b) - c` prints as `a - b - c` and `a - (b - c)` keeps its parentheses. Parsing the printed text
+gives back the same tree; a property test checks that over thousands of generated trees.
 
 ## CLI
 

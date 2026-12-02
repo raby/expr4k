@@ -22,6 +22,7 @@ class ParserTest {
         is Unary -> "(${node.op} ${sexpr(node.operand)})"
         is Binary -> "(${node.op} ${sexpr(node.left)} ${sexpr(node.right)})"
         is Ternary -> "(?: ${sexpr(node.condition)} ${sexpr(node.ifTrue)} ${sexpr(node.ifFalse)})"
+        is Call -> (listOf("call", node.name) + node.args.map { sexpr(it) }).joinToString(" ", "(", ")")
     }
 
     private fun ast(source: String): String = sexpr(parse(source))
@@ -147,5 +148,39 @@ class ParserTest {
     @Test
     fun `caps deeply nested prefix operators`() {
         assertFailsWith<ParseException> { parse("!".repeat(5000) + "x") }
+    }
+
+    @Test
+    fun `parses a call to a named function with its arguments`() {
+        assertThat(ast("min(a, 1 + 2)")).isEqualTo("(call min a (ADD 1.0 2.0))")
+        assertThat(ast("len([])")).isEqualTo("(call len [])")
+        assertThat(ast("f()")).isEqualTo("(call f)")
+    }
+
+    @Test
+    fun `a call binds like a primary, so it works inside operators and as a member target`() {
+        assertThat(ast("max(a, b) > 1")).isEqualTo("(GT (call max a b) 1.0)")
+        assertThat(ast("-abs(x)")).isEqualTo("(NEG (call abs x))")
+        assertThat(ast("lower(u.name) == 'x'")).isEqualTo("(EQ (call lower (. u name)) 'x')")
+    }
+
+    @Test
+    fun `a name without parentheses is still a variable`() {
+        assertThat(ast("min")).isEqualTo("min")
+        assertThat(ast("min + 1")).isEqualTo("(ADD min 1.0)")
+    }
+
+    @Test
+    fun `rejects calling anything but a bare name`() {
+        for (source in listOf("user.max(1)", "(f)(1)", "[1](0)")) {
+            val e = assertFailsWith<ParseException> { parse(source) }
+            assertThat(e.message!!).contains("Only a built-in function can be called")
+        }
+    }
+
+    @Test
+    fun `rejects an unclosed call and names the function`() {
+        val e = assertFailsWith<ParseException> { parse("min(1, 2") }
+        assertThat(e.message!!).contains("call to 'min'")
     }
 }
