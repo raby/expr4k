@@ -21,7 +21,8 @@ internal fun typeName(value: Any?): String = when (value) {
  * [Map] (an "object", reached by member access). Numbers arriving through the [context] are coerced
  * to [Double], so an `Int` binding compares equal to a numeric literal.
  *
- * `&&` and `||` short-circuit; `?:` evaluates only the branch it takes. Types are enforced here at
+ * `&&` and `||` short-circuit; `?:` evaluates only the branch it takes; a call evaluates all of its
+ * arguments, left to right. Types are enforced here at
  * evaluation time, beneath the static [TypeChecker] that catches what it can first. Construct one per
  * evaluation.
  */
@@ -39,6 +40,18 @@ public class Evaluator(private val context: Map<String, Any?> = emptyMap()) {
         is Unary -> evalUnary(node)
         is Binary -> evalBinary(node)
         is Ternary -> evalTernary(node)
+        is Call -> evalCall(node)
+    }
+
+    private fun evalCall(node: Call): Any? {
+        val fn = Builtins[node.name] ?: throw EvalException(Builtins.unknown(node.name), node.pos)
+        if (node.args.size !in fn.arity) throw EvalException(fn.arityError(node.args.size), node.pos)
+        val args = node.args.mapIndexed { i, arg ->
+            val value = eval(arg)
+            if (!fn.acceptsValue(value)) throw EvalException(fn.argumentError(i, typeName(value)), arg.pos)
+            value
+        }
+        return fn.impl(args)
     }
 
     private fun readVariable(node: Identifier): Any? {

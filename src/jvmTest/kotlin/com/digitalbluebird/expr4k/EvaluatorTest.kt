@@ -1,6 +1,7 @@
 package com.digitalbluebird.expr4k
 
 import assertk.assertThat
+import assertk.assertions.contains
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import kotlin.test.Test
@@ -135,5 +136,40 @@ class EvaluatorTest {
     fun `a type error carries a source position`() {
         val e = assertFailsWith<EvalException> { eval("1 < 'x'") }
         assertThat(e.pos.line).isEqualTo(1)
+    }
+
+    @Test
+    fun `min and max take two or more numbers`() {
+        assertThat(eval("min(3, 1, 2)")).isEqualTo(1.0)
+        assertThat(eval("max(3, 1, 2)")).isEqualTo(3.0)
+        assertThat(eval("max(a, b)", mapOf("a" to 4, "b" to 7))).isEqualTo(7.0) // context ints coerced
+    }
+
+    @Test
+    fun `abs and round, with halves rounded away from zero`() {
+        assertThat(eval("abs(-2.5)")).isEqualTo(2.5)
+        assertThat(eval("round(2.5)")).isEqualTo(3.0)
+        assertThat(eval("round(-2.5)")).isEqualTo(-3.0)
+        assertThat(eval("round(2.4)")).isEqualTo(2.0)
+        assertThat(eval("round(0.49999999999999994)")).isEqualTo(0.0)
+        assertThat(eval("round(-0.2) == 0")).isEqualTo(true) // never -0.0
+    }
+
+    @Test
+    fun `len of a string or a list, lower and upper`() {
+        assertThat(eval("len('hello')")).isEqualTo(5.0)
+        assertThat(eval("len(tags)", mapOf("tags" to listOf("a", "b")))).isEqualTo(2.0)
+        assertThat(eval("len('')")).isEqualTo(0.0)
+        assertThat(eval("lower('UK')")).isEqualTo("uk")
+        assertThat(eval("upper(country) in ['UK', 'IE']", mapOf("country" to "uk"))).isEqualTo(true)
+    }
+
+    @Test
+    fun `calls check their arguments at runtime too`() {
+        val e = assertFailsWith<EvalException> { eval("len(x)", mapOf("x" to 42)) }
+        assertThat(e.message!!).contains("argument 1 of 'len' must be a string or a list but got number")
+        assertFailsWith<EvalException> { eval("upper(x)", mapOf("x" to null)) }
+        assertFailsWith<EvalException> { eval("nope(1)") }
+        assertFailsWith<EvalException> { eval("min(1)") }
     }
 }

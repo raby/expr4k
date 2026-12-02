@@ -56,9 +56,16 @@ class SessionTest {
     }
 
     @Test
-    fun `reports an evaluation error as a one-line message`() {
+    fun `reports an error with the offending line and a caret`() {
         assertThat(Session().handle("1 +")).contains("error:")
-        assertThat(Session().handle("missing + 1")).contains("Undefined variable")
+        assertThat(Session().handle("missing + 1")).isEqualTo(
+            "error: Undefined variable 'missing' at 1:1\n  |\n1 | missing + 1\n  | ^",
+        )
+    }
+
+    @Test
+    fun `evaluates built-in functions`() {
+        assertThat(Session().handle("max(1, 2) + len('abc')")).isEqualTo("5.0 : number")
     }
 
     @Test
