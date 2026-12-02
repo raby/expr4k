@@ -1,5 +1,3 @@
-import com.vanniktech.maven.publish.SonatypeHost
-
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.maven.publish)
@@ -12,13 +10,13 @@ repositories {
     mavenCentral()
 }
 
-// Maven Central (Central Portal) publishing. The config is ready; the publish itself is user-driven:
-// it needs a Sonatype Central account with the com.digitalbluebird namespace verified, a GPG signing
-// key, and credentials (mavenCentralUsername / mavenCentralPassword and signing.* in
-// ~/.gradle/gradle.properties or env vars). Central Portal takes releases only, so bump off -SNAPSHOT
-// first. See PUBLISHING.md. Signing runs only on publish tasks, so `./gradlew build` needs no keys.
+// Maven Central (Central Portal) publishing. A pushed version tag publishes through
+// .github/workflows/release.yml, using the four repository secrets described in PUBLISHING.md
+// (the Central credentials and the in-memory signing key). Central Portal takes releases only, so the
+// version must be off -SNAPSHOT when tagged. Signing runs only on publish tasks, so `./gradlew build`
+// needs no keys.
 mavenPublishing {
-    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
+    publishToMavenCentral() // the Central Portal; plugin 0.34+ has no other host
     signAllPublications()
     coordinates(group.toString(), "expr4k", version.toString())
     pom {
@@ -54,7 +52,7 @@ kotlin {
     jvm()
 
     js {
-        moduleName = "expr4k"
+        outputModuleName.set("expr4k")
         browser()
         binaries.executable() // webpack a browser bundle exposing the @JsExport playground API
     }
