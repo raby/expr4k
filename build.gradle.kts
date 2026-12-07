@@ -70,6 +70,19 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
 
+// The Kotlin/JS build installs npm tooling into kotlin-js-store/yarn.lock: webpack for the browser
+// bundle, plus karma and mocha for JS tests (this project has none, so those never run). None of it
+// ships in the library. Dependabot cannot update a lock Gradle writes, so patched versions of the
+// flagged packages that sit outside their parents' ranges are pinned here; the rest come from
+// regenerating the lock (kotlinUpgradeYarnLock). Each pin is the first patched version or later.
+plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
+    the<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension>().apply {
+        resolution("ws", "8.23.1") // engine.io and socket.io-adapter ask for ~8.21
+        resolution("serialize-javascript", "7.1.3") // mocha asks for ^6
+        resolution("diff", "8.0.3") // mocha asks for ^7
+    }
+}
+
 // The CLI is JVM-only; run it off the JVM main compilation directly. (JMH benchmarks live in :benchmark.)
 val jvmMainOutput = kotlin.jvm().compilations.getByName("main")
 
